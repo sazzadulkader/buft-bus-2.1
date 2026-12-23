@@ -1,7 +1,9 @@
+import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import configHandler from './api/config';
 import fleetLiveHandler from './api/fleet/live';
 import healthHandler from './api/health';
 import sightingsHandler from './api/sightings';
@@ -19,6 +21,10 @@ async function startServer() {
   // Mount the exact same standalone Vercel serverless handlers for local dev parity
   app.all('/api/fleet/live', (req, res) => {
     void fleetLiveHandler(req, res);
+  });
+
+  app.all('/api/config', (req, res) => {
+    configHandler(req, res);
   });
 
   app.all('/api/health', (req, res) => {

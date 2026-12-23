@@ -799,7 +799,44 @@ function FleetMapInner({
 }
 
 export function FleetMap(props: FleetMapProps) {
-  if (!MAPS_API_KEY) {
+  const [apiKey, setApiKey] = useState<string>(MAPS_API_KEY);
+  const [checkedRuntimeConfig, setCheckedRuntimeConfig] = useState<boolean>(Boolean(MAPS_API_KEY));
+
+  useEffect(() => {
+    if (apiKey || checkedRuntimeConfig) return;
+    let active = true;
+    fetch('/api/config', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        const ct = res.headers.get('content-type') ?? '';
+        if (!ct.includes('application/json')) return null;
+        return (await res.json()) as { mapsApiKey?: string };
+      })
+      .then((data) => {
+        if (!active) return;
+        const runtimeKey = typeof data?.mapsApiKey === 'string' ? data.mapsApiKey.trim() : '';
+        if (runtimeKey) setApiKey(runtimeKey);
+      })
+      .catch(() => {
+        // Keep apiKey empty if /api/config is unreachable
+      })
+      .finally(() => {
+        if (active) setCheckedRuntimeConfig(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiKey, checkedRuntimeConfig]);
+
+  if (!apiKey) {
+    if (!checkedRuntimeConfig) {
+      return (
+        <div className="flex h-full w-full items-center justify-center bg-slate-100 dark:bg-slate-900">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-300 border-t-teal-600 dark:border-slate-700 dark:border-t-teal-400" />
+        </div>
+      );
+    }
+
     return (
       <div className="flex h-full w-full items-center justify-center bg-slate-100 p-6 text-center dark:bg-slate-900">
         <div className="max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-950">
@@ -808,7 +845,7 @@ export function FleetMap(props: FleetMapProps) {
             Google Maps API key not configured
           </p>
           <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-            Set <code className="font-mono">VITE_GOOGLE_MAPS_API_KEY</code> in your environment to enable the live Google Map.
+            Set <code className="font-mono">VITE_GOOGLE_MAPS_API_KEY</code> in your hosting environment variables and restart or redeploy to enable the live Google Map.
           </p>
         </div>
       </div>
@@ -817,7 +854,7 @@ export function FleetMap(props: FleetMapProps) {
 
   return (
     <APIProvider
-      apiKey={MAPS_API_KEY}
+      apiKey={apiKey}
       libraries={['marker']}
       language={props.lang === 'bn' ? 'bn' : 'en'}
       region="BD"

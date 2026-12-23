@@ -129,15 +129,19 @@ export default function App() {
     }
   }, [lang]);
 
-  const fetchFleet = useCallback(async (force = false) => {
+  const fetchFleet = useCallback(async (force = false, attempt = 0): Promise<void> => {
     if (force) {
       setIsRefreshing(true);
     }
     try {
       const endpoint = force ? '/api/fleet/live?refresh=1' : '/api/fleet/live';
       const res = await fetch(endpoint, { cache: 'no-store' });
+      const contentType = res.headers.get('content-type') ?? '';
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
+      }
+      if (!contentType.includes('application/json')) {
+        throw new Error('NON_JSON');
       }
       const data = (await res.json()) as FleetLiveResponse;
       if (!isMountedRef.current) return;
@@ -148,9 +152,23 @@ export default function App() {
       if (data.campus) setCampus(data.campus);
       setFetchError(null);
       setHasSyncedOnce(true);
-    } catch {
+    } catch (err) {
       if (!isMountedRef.current) return;
-      setFetchError(t.networkError);
+      if (attempt < 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        if (isMountedRef.current) {
+          await fetchFleet(force, attempt + 1);
+        }
+        return;
+      }
+      const code = err instanceof Error ? err.message : '';
+      if (code === 'NON_JSON') {
+        setFetchError(`${t.networkError} (API route returned HTML instead of JSON)`);
+      } else if (code.startsWith('HTTP ')) {
+        setFetchError(`${t.networkError} (${code})`);
+      } else {
+        setFetchError(t.networkError);
+      }
       setHasSyncedOnce(true);
     } finally {
       if (isMountedRef.current) {

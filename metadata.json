@@ -1,0 +1,6 @@
+{
+  "name": "BUFT Bus Tracker",
+  "description": "Real-time fleet tracker for all 25 BGMEA University of Fashion & Technology (BUFT) buses across Dhaka with interactive map, student proximity, and live BongoIoT telemetry.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
